@@ -1,0 +1,3 @@
+backend/*.o
+backend/src/*.o
+backend/dreamfs_server
