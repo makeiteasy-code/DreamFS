@@ -1,9 +1,16 @@
 #include <iostream>
 #include <string>
+#include <chrono>
+#include <thread>
+#include <stack>
 #include "binary_format.hpp"
 #include "config_store.hpp"
 #include "hash_table.hpp"
 #include "disk_store.hpp"
+#include "request_queue.hpp"
+#include "dir_bst.hpp"
+#include "avl_sort.hpp"
+
 
 int main() {
     dreamfs::ConfigStore cfg("data/config.bin");
@@ -27,9 +34,63 @@ int main() {
         auto back = disk.read_chain(head, sample.size());
         disk.upsert_index(1, 12, 1);
         disk.append_audit(1700000000ULL, 1, 1, 1, "touch hello.txt");
-        std::cout << "DiskStore ok, blocks=" << disk.block_count()
-                  << " read=" << std::string(back.begin(), back.end()) << "\n";
-    }   
+        std::cout << "DiskStore ok, blocks=" << disk.block_count() << " read=" << std::string(back.begin(), back.end()) << "\n";
+    }
+
+    dreamfs::CircularRequestQueue q(16);
+    dreamfs::SingleWorker worker(q, [](const dreamfs::CommandRequest& req) {
+        return "ran:" + req.command;
+    });
+    worker.start();
+
+    std::stack<std::string> dir_stack;
+    dir_stack.push("/home/hassaan");
+    dir_stack.push("/shared");
+    std::string prev_dir;
+    if (!dir_stack.empty()) {
+        prev_dir = dir_stack.top();
+        dir_stack.pop();
+        std::cout << "Stack ok, popped=" << prev_dir << "\n";
+    }
+
+    dreamfs::DirBST root_dir;
+    root_dir.insert({2, "readme.md", 1, 400, 100, 1});
+    root_dir.insert({3, "projects", 0, 0, 101, 1});
+    root_dir.insert({4, "app.cpp", 1, 1200, 102, 1});
+
+    const dreamfs::DirEntry* found = root_dir.find("app.cpp");
+    uint64_t du_sum = dreamfs::traverse_postorder_size(1, [&](uint32_t id) {
+        std::vector<dreamfs::DirEntry> kids;
+        if (id == 1) root_dir.collect_inorder(kids);
+        return kids;
+    });
+    std::cout << "DirBST ok, found=" << (found ? found->name : "none") << " du_sum=" << du_sum << "\n";
+
+    dreamfs::FileAvlTree avl;
+    avl.insert({200, 100, 2}, "/a.txt");
+    avl.insert({5000, 200, 3}, "/big.pdf");
+    avl.insert({900, 150, 4}, "/notes.md");
+
+    std::vector<std::pair<dreamfs::FileIndexKey, std::string>> hits;
+    avl.range_by_size(500, 6000, hits);
+
+    std::vector<dreamfs::DirEntry> entries = {
+        {2, "a.txt", 1, 200, 100, 1},
+        {3, "big.pdf", 3, 5000, 200, 1},
+        {4, "notes.md", 1, 900, 150, 1}
+    };
+    dreamfs::merge_sort_entries(entries, 0, entries.size() - 1, dreamfs::SortMode::SIZE_DESC);
+    std::cout << "AVL+MergeSort ok, range_hits=" << hits.size() << " largest=" << entries[0].name << "\n";
+
+    std::string out1, out2;
+    q.enqueue({1, "t1", "pwd", "", [&](const std::string& r) { out1 = r; }});
+    q.enqueue({1, "t1", "ls -l", "", [&](const std::string& r) { out2 = r; }});
+
+    // Wait briefly for the worker thread in this smoke test
+    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    std::cout << "Worker ok: " << out1 << " | " << out2 << "\n";
+    worker.stop();
+
 
     const auto& c = cfg.get();
     std::cout << "DreamFS config loaded\n";
