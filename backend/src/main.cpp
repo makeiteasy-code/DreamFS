@@ -3,6 +3,7 @@
 #include <chrono>
 #include <thread>
 #include "stack.hpp"
+#include "heap.hpp"
 #include "binary_format.hpp"
 #include "config_store.hpp"
 #include "hash_table.hpp"
@@ -51,7 +52,15 @@ int main() {
         std::cout << "Stack ok, popped=" << prev_dir << "\n";
     }
 
+    dreamfs::MinHeap minh;
+    dreamfs::MaxHeap maxh;
+    for (int x : {5, 2, 9}) {
+        minh.push(x);
+        maxh.push(x);
+    }
+    std::cout << "Heap ok, min=" << minh.pop() << " max=" << maxh.pop() << "\n";
     dreamfs::DirBST root_dir;
+
     root_dir.insert({2, "readme.md", 1, 400, 100, 1});
     root_dir.insert({3, "projects", 0, 0, 101, 1});
     root_dir.insert({4, "app.cpp", 1, 1200, 102, 1});
