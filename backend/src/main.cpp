@@ -2,7 +2,7 @@
 #include <string>
 #include <chrono>
 #include <thread>
-#include <stack>
+#include "stack.hpp"
 #include "binary_format.hpp"
 #include "config_store.hpp"
 #include "hash_table.hpp"
@@ -43,13 +43,11 @@ int main() {
     });
     worker.start();
 
-    std::stack<std::string> dir_stack;
+    dreamfs::Stack<std::string> dir_stack;
     dir_stack.push("/home/hassaan");
     dir_stack.push("/shared");
     std::string prev_dir;
-    if (!dir_stack.empty()) {
-        prev_dir = dir_stack.top();
-        dir_stack.pop();
+    if (dir_stack.pop(prev_dir)) {
         std::cout << "Stack ok, popped=" << prev_dir << "\n";
     }
 
