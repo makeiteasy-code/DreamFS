@@ -4,6 +4,10 @@
 #include <thread>
 #include "stack.hpp"
 #include "heap.hpp"
+#include "bloom.hpp"
+#include "search.hpp"
+#include "huffman.hpp"
+#include "skiplist.hpp"
 #include "binary_format.hpp"
 #include "config_store.hpp"
 #include "hash_table.hpp"
@@ -12,6 +16,12 @@
 #include "dir_bst.hpp"
 #include "avl_sort.hpp"
 
+std::vector<dreamfs::DirEntry> testKids(uint32_t id) {
+    std::vector<dreamfs::DirEntry> k;
+    if (id == 1) k = {{2, "docs", 0, 0, 0, 1}, {3, "a.txt", 1, 10, 0, 1}};
+    if (id == 2) k = {{4, "b.txt", 1, 10, 0, 1}};
+    return k;
+}
 
 int main() {
     dreamfs::ConfigStore cfg("data/config.bin");
@@ -60,6 +70,29 @@ int main() {
     }
     std::cout << "Heap ok, min=" << minh.pop() << " max=" << maxh.pop() << "\n";
     dreamfs::DirBST root_dir;
+
+    std::cout << "BFS ok, id=" << dreamfs::bfsFind(1, "b.txt", testKids) << "\n";
+    std::vector<uint32_t> order;
+    dreamfs::dfsCollect(1, order, testKids);
+    std::cout << "DFS ok, order=";
+    for (uint32_t id : order) std::cout << id << " ";
+    std::cout << "\n";
+
+    dreamfs::BloomFilter bloom;
+    bloom.add("a.txt");
+    std::cout << "Bloom ok, a.txt=" << bloom.mightContain("a.txt")<< " zzz=" << bloom.mightContain("zzz") << "\n";
+
+    std::string msg = "hello hello hello";
+    dreamfs::Compressed z = dreamfs::compress(msg);
+    std::cout << "Huffman ok=" << (dreamfs::decompress(z) == msg)
+    << " size " << msg.size() << " -> " << z.bytes.size() << "\n";
+
+    dreamfs::SkipList versions;
+    versions.insert(100, 1);
+    versions.insert(300, 3);
+    versions.insert(200, 2);
+    std::cout << "SkipList ok, at250=" << versions.find(250)<< " at50=" << versions.find(50) << "\n";
+
 
     root_dir.insert({2, "readme.md", 1, 400, 100, 1});
     root_dir.insert({3, "projects", 0, 0, 101, 1});
